@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CareBuddy - Caregiver Support AI</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #64748b;
+            --accent: #f43f5e;
+            --background: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--background);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px;
+        }
+
+        header h1 {
+            color: var(--primary-dark);
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .card h2 {
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: all 0.2s;
+            background: #fff;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            font-size: 1rem;
+            transition: all 0.2s;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--secondary);
+        }
+
+        .btn-secondary:hover {
+            background: #475569;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 12px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            display: none;
+        }
+
+        .api-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #cbd5e1;
+        }
+
+        .status-online { background: #22c55e; }
+        .status-offline { background: #ef4444; }
+
+        .stress-low { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .stress-medium { background: #fef9c3; color: #854d0e; border: 1px solid #fef08a; }
+        .stress-high { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+
+        .activity-list {
+            list-style: none;
+        }
+
+        .activity-list li {
+            padding: 12px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.95rem;
+        }
+
+        .activity-list li:last-child {
+            border-bottom: none;
+        }
+
+        /* Floating Chat Widget */
+        #chatWidget {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 350px;
+            height: 450px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: transform 0.3s, opacity 0.3s;
+            z-index: 1000;
+            transform: translateY(10px);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #chatWidget.active {
+            transform: translateY(0);
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        #chatHeader {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #chatBody {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+
+        .chat-msg {
+            margin-bottom: 10px;
+            padding: 10px 15px;
+            border-radius: 15px;
+            max-width: 80%;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .msg-ai {
+            background: #e9ecef;
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 0;
+        }
+
+        .msg-user {
+            background: #667eea;
+            color: white;
+            align-self: flex-end;
+            margin-left: auto;
+            border-bottom-right-radius: 0;
+        }
+
+        #chatInputArea {
+            padding: 15px;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+        }
+
+        #chatInput {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            outline: none;
+        }
+
+        #chatToggle {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            font-size: 1.5rem;
+            z-index: 1001;
+            transition: transform 0.2s;
+        }
+
+        #chatToggle:hover { transform: scale(1.1); }
+
+        .voice-btn {
+            background: none;
+            border: none;
+            color: #667eea;
+            cursor: pointer;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s;
+        }
+
+        .voice-btn.active {
+            color: #ff4d4d;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        /* Compassionate Mode Styles */
+        .mode-card {
+            background: linear-gradient(135deg, #fdfcfb 0%, #e2d1c3 100%);
+            border: 1px solid #dcdde1;
+        }
+
+        .ambient-indicator {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #7f8c8d;
+            display: inline-block;
+            margin-right: 10px;
+        }
+
+        .ambient-active {
+            background: #e74c3c;
+            animation: pulse-red 1s infinite;
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(231, 76, 60, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+
+        .vocal-energy-bar {
+            height: 4px;
+            background: #ecf0f1;
+            border-radius: 2px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .energy-fill {
+            height: 100%;
+            width: 0%;
+            background: #3498db;
+            transition: width 0.1s;
+        }
+
+    </style>
+</head>
+<body>
+    <div id="chatToggle" onclick="toggleChat()">💬</div>
+    <div id="chatWidget">
+        <div id="chatHeader">
+            <span>🤖 CareBuddy Assistant</span>
+            <span onclick="toggleChat()" style="cursor: pointer;">&times;</span>
+        </div>
+        <div id="chatBody" style="display: flex; flex-direction: column;">
+            <div class="chat-msg msg-ai">Hi! I'm your CareBuddy Assistant. How are you feeling today?</div>
+        </div>
+        <form id="chatForm">
+            <div id="chatInputArea">
+                <button type="button" id="voiceBtn" class="voice-btn" title="Speak to CareBuddy">🎤</button>
+                <input type="text" id="chatInput" placeholder="Type a message..." autocomplete="off">
+                <button type="submit" style="background: none; border: none; color: #667eea; cursor: pointer; font-weight: bold;">Send</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="container">
+        <header>
+            <img src="logo.png" alt="CareBuddy Logo" style="width: 80px; height: 80px; margin-bottom: 15px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
+            <h1>🤖 CareBuddy</h1>
+            <p>Caregiver Support AI - Stress Prediction & Behavior Analysis</p>
+            <div style="margin-top: 20px; display: flex; justify-content: center; gap: 10px;">
+                <button class="btn" onclick="getMotivation()" style="width: auto; background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); color: #6d4c41; border: none; padding: 10px 20px;">✨ Get Daily Boost</button>
+            </div>
+        </header>
+
+        <div class="api-status">
+            <span class="status-indicator" id="statusIndicator"></span>
+            <span id="statusText">Checking API connection...</span>
+        </div>
+
+        <!-- Compassionate Mode Toggle -->
+        <div class="card mode-card">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h2 style="margin-bottom: 5px;">🤝 Compassionate Mode</h2>
+                    <p style="font-size: 0.9rem; color: #576574;">AI passively listens for vocal cues to offer proactive support.</p>
+                </div>
+                <label class="switch" style="position: relative; display: inline-block; width: 60px; height: 34px;">
+                    <input type="checkbox" id="ambientToggle" style="opacity: 0; width: 0; height: 0;">
+                    <span class="slider round" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px;"></span>
+                </label>
+            </div>
+            <div id="ambientStatus" style="margin-top: 15px; font-size: 0.85rem; display: none; align-items: center;">
+                <span class="ambient-indicator" id="ambientPulse"></span>
+                <span id="ambientStatusText">Analyzing vocal energy...</span>
+                <div class="vocal-energy-bar" style="flex: 1; margin-left: 20px;">
+                    <div id="energyFill" class="energy-fill"></div>
+                </div>
+            </div>
+            <div style="margin-top: 15px; display: flex; gap: 10px;">
+                <button id="moodScanBtn" class="btn" style="background: #3498db; flex: 1;">🎙️ Run Quick Mood Scan</button>
+            </div>
+            <div id="moodResult" style="margin-top: 10px; font-weight: bold; text-align: center; display: none;">
+                Detected Mood: <span id="moodText" style="color: #2980b9;">...</span>
+            </div>
+        </div>
+
+        <style>
+            .switch input:checked + .slider { background-color: #e74c3c; }
+            .switch input:checked + .slider:before { transform: translateX(26px); }
+            .slider:before {
+                position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px;
+                background-color: white; transition: .4s; border-radius: 50%;
+            }
+        </style>
+
+        <!-- Invisible Journaling -->
+        <div class="card" style="background: #fdf2f8; border: 1px solid #fbcfe8;">
+            <h2 style="color: #9d174d;">✍️ Daily Reflection (Invisible Journal)</h2>
+            <p style="font-size: 0.9rem; color: #be185d; margin-bottom: 15px;">
+                Write down your thoughts or how your day is going. This is for your eyes only; our AI will use it to understand your stress levels better.
+            </p>
+            <form id="journalForm">
+                <textarea id="journalContent" rows="4" placeholder="How are you really feeling? No labels needed..." style="border-color: #f9a8d4;"></textarea>
+                <button type="submit" class="btn" style="background: #db2777; margin-top: 10px;">Save Reflection</button>
+            </form>
+            <div id="journalResult" class="result" style="background: #fff; color: #1e293b;"></div>
+        </div>
+
+        <div class="card">
+            <h2>📊 Log Care Activity</h2>
+            <form id="behaviorForm">
+                <div class="form-group">
+                    <label>User ID</label>
+                    <input type="text" id="userId" placeholder="Enter your name or ID" required>
+                </div>
+                <div class="form-group">
+                    <label>Activity Type</label>
+                    <select id="activity" required>
+                        <option value="">Select activity</option>
+                        <option value="walking">🚶 Walking</option>
+                        <option value="sleeping">😴 Sleeping</option>
+                        <option value="eating">🍽️ Eating</option>
+                        <option value="medication">💊 Medication</option>
+                        <option value="exercise">🏃 Exercise</option>
+                        <option value="social">👥 Social</option>
+                        <option value="therapy">🧘 Therapy</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Typing Speed (words per minute)</label>
+                    <input type="number" id="typingSpeed" placeholder="e.g., 45" value="45" required>
+                </div>
+                <div class="form-group">
+                    <label>Pause Frequency (times per minute)</label>
+                    <input type="number" id="pauseFrequency" placeholder="e.g., 5" value="3" required>
+                </div>
+                <div class="form-group">
+                    <label>App Usage Time (hours)</label>
+                    <input type="number" id="appUsageTime" placeholder="e.g., 2" value="1" required>
+                </div>
+                <div id="currentSentimentDisplay" style="margin-bottom: 15px; font-size: 0.9rem; color: var(--primary-dark); font-weight: bold;">
+                    Current Sentiment: <span id="detectedSentimentText">Neutral</span>
+                </div>
+                <input type="hidden" id="sentimentInput" value="Neutral">
+                <button type="submit" class="btn">Log Activity</button>
+            </form>
+            <div id="storeResult" class="result"></div>
+        </div>
+
+        <!-- Analyze Behavior Button -->
+        <div class="card">
+            <h2>🧠 Predict Stress Level</h2>
+            <p style="margin-bottom: 15px; font-size: 0.9rem; color: var(--text-muted);">
+                Runs an AI analysis on the current behavioral data above to predict potential burnout or high stress.
+            </p>
+            <button id="analyzeBtn" class="btn">Analyze Stress</button>
+            <div id="analyzeResult" class="result"></div>
+        </div>
+
+        <!-- History Section -->
+        <div class="card">
+            <h2>📜 Activity History</h2>
+            <form id="historyForm">
+                <button type="submit" class="btn btn-secondary">Get History</button>
+            </form>
+            <div id="historyResult" class="result"></div>
+        </div>
+
+        <!-- Daily Task Checklist -->
+        <div class="card">
+            <h2>✅ Daily Care Checklist</h2>
+            <ul id="taskList" class="activity-list">
+                <!-- Tasks will appear here -->
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = '/api/behavior';
+        const TASK_API = '/api/tasks';
+
+        // Check API Connection
+        async function checkConnection() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/test`);
+                if (response.ok) {
+                    document.getElementById('statusIndicator').className = 'status-indicator status-online';
+                    document.getElementById('statusText').textContent = 'System Online';
+                }
+            } catch (error) {
+                document.getElementById('statusIndicator').className = 'status-indicator status-offline';
+                document.getElementById('statusText').textContent = 'Offline (Mock Mode Active)';
+            }
+        }
+
+        // Store Behavior
+        document.getElementById('behaviorForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            const resultDiv = document.getElementById('storeResult');
+            
+            const data = {
+                userId: document.getElementById('userId').value,
+                typingSpeed: parseInt(document.getElementById('typingSpeed').value),
+                pauseFrequency: parseInt(document.getElementById('pauseFrequency').value),
+                appUsageTime: parseInt(document.getElementById('appUsageTime').value),
+                sentiment: document.getElementById('sentimentInput').value
+            };
+
+            btn.disabled = true;
+            btn.textContent = 'Logging...';
+
+            try {
+                const response = await fetch(API_BASE_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<p style="color: #22c55e">✅ Data logged successfully!</p>`;
+            } catch (error) {
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<p style="color: #ef4444">❌ Error logging data.</p>`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Log Activity';
+            }
+        });
+
+        // Analyze Stress
+        document.getElementById('analyzeBtn').addEventListener('click', async () => {
+            const resultDiv = document.getElementById('analyzeResult');
+            const data = {
+                userId: document.getElementById('userId').value,
+                typingSpeed: parseInt(document.getElementById('typingSpeed').value),
+                pauseFrequency: parseInt(document.getElementById('pauseFrequency').value),
+                appUsageTime: parseInt(document.getElementById('appUsageTime').value),
+                sentiment: document.getElementById('sentimentInput').value
+            };
+
+            resultDiv.style.display = 'block';
+            resultDiv.innerHTML = 'Analyzing...';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/analyze`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    const levelClass = `stress-${result.data.prediction.level}`;
+                    resultDiv.innerHTML = `
+                        <div class="${levelClass}" style="padding: 15px; border-radius: 8px;">
+                            <strong>Prediction: ${result.data.prediction.level.toUpperCase()} STRESS</strong><br>
+                            <small>Score: ${result.data.prediction.stressScore}/100</small>
+                            <p style="margin-top: 10px;">${result.data.supportMessage}</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p style="color: #ef4444">Error during analysis.</p>`;
+            }
+        });
+
+        // Get History
+        document.getElementById('historyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const userId = document.getElementById('userId').value;
+            const resultDiv = document.getElementById('historyResult');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/${userId}`);
+                const result = await response.json();
+                
+                if (result.success && result.data.length > 0) {
+                    resultDiv.style.display = 'block';
+                    let html = '<ul class="activity-list">';
+                    result.data.forEach(item => {
+                        const s = item.sentiment || 'Neutral';
+                        let emoji = '😐';
+                        if (s.includes('Happy') || s.includes('Energetic') || s.includes('Excited')) emoji = '😊';
+                        else if (s.includes('Stressed') || s.includes('Anxious')) emoji = '😰';
+                        else if (s.includes('Tired') || s.includes('Sad') || s.includes('Exhausted')) emoji = '😔';
+                        else if (s.includes('Calm')) emoji = '😌';
+
+                        html += `<li>
+                            <strong>${new Date(item.timestamp).toLocaleTimeString()}</strong> - 
+                            ${emoji} ${s} | 
+                            Speed: ${item.typingSpeed}, Pauses: ${item.pauseFrequency}
+                        </li>`;
+                    });
+                    html += '</ul>';
+                    resultDiv.innerHTML = html;
+                } else {
+                    resultDiv.style.display = 'block';
+                    resultDiv.innerHTML = 'No history found.';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = 'Error fetching history.';
+            }
+        });
+
+        // Daily Task Logic
+        async function fetchTasks() {
+            const userId = document.getElementById('userId').value;
+            if(!userId) return;
+            try {
+                const response = await fetch(`${TASK_API}/${userId}`);
+                const result = await response.json();
+                if (result.success) {
+                    const taskList = document.getElementById('taskList');
+                    taskList.innerHTML = '';
+                    result.data.forEach(task => {
+                        const li = document.createElement('li');
+                        li.style.display = 'flex';
+                        li.style.justifyContent = 'space-between';
+                        li.style.alignItems = 'center';
+                        li.innerHTML = `
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleTask('${task._id}')">
+                                <span style="${task.completed ? 'text-decoration: line-through; opacity: 0.6;' : ''}">${task.title}</span>
+                            </div>
+                            <button onclick="deleteTask('${task._id}')" style="background: none; border: none; color: #ff4d4d; cursor: pointer; font-size: 1.2rem;">&times;</button>
+                        `;
+                        taskList.appendChild(li);
+                    });
+                }
+            } catch (error) {}
+        }
+
+        window.toggleTask = async (taskId) => {
+            try {
+                await fetch(`${TASK_API}/${taskId}`, { method: 'PATCH' });
+                fetchTasks();
+            } catch (error) {}
+        };
+
+        window.deleteTask = async (taskId) => {
+            if (confirm('Delete this task?')) {
+                try {
+                    await fetch(`${TASK_API}/${taskId}`, { method: 'DELETE' });
+                    fetchTasks();
+                } catch (error) {}
+            }
+        };
+
+        // Chat Logic
+        window.toggleChat = () => {
+            document.getElementById('chatWidget').classList.toggle('active');
+        };
+
+        document.getElementById('chatForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chatInput');
+            const message = input.value;
+            if (!message) return;
+
+            addChatMessage(message, 'user');
+            input.value = '';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    addChatMessage(result.data.reply, 'ai');
+                    speak(result.data.reply);
+                }
+            } catch (error) {}
+        });
+
+        function addChatMessage(text, sender) {
+            const body = document.getElementById('chatBody');
+            const div = document.createElement('div');
+            div.className = `chat-msg msg-${sender}`;
+            div.textContent = text;
+            body.appendChild(div);
+            body.scrollTop = body.scrollHeight;
+        }
+
+        // Voice Support
+        const voiceBtn = document.getElementById('voiceBtn');
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            const recognition = new SpeechRecognition();
+            voiceBtn.addEventListener('click', () => {
+                if (voiceBtn.classList.contains('active')) {
+                    recognition.stop();
+                } else {
+                    recognition.start();
+                    voiceBtn.classList.add('active');
+                }
+            });
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                document.getElementById('chatInput').value = transcript;
+                document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+            };
+            recognition.onend = () => voiceBtn.classList.remove('active');
+        } else {
+            voiceBtn.style.display = 'none';
+        }
+
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // Ambient Voice Analysis Logic
+        let audioContext, analyser, microphone, dataArray;
+        let ambientActive = false;
+        let vocalStats = { energy: 0, pitch: 0, pace: 0, samples: [] };
+
+        document.getElementById('ambientToggle').addEventListener('change', async (e) => {
+            ambientActive = e.target.checked;
+            const statusDiv = document.getElementById('ambientStatus');
+            const pulse = document.getElementById('ambientPulse');
+
+            if (ambientActive) {
+                statusDiv.style.display = 'flex';
+                pulse.classList.add('ambient-active');
+                await startAmbientAnalysis();
+            } else {
+                statusDiv.style.display = 'none';
+                pulse.classList.remove('ambient-active');
+                if (audioContext) audioContext.close();
+            }
+        });
+
+        async function startAmbientAnalysis() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                microphone = audioContext.createMediaStreamSource(stream);
+                microphone.connect(analyser);
+                analyser.fftSize = 256;
+                const bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+
+                analyzeFrame();
+            } catch (err) {
+                console.error("Microphone access denied:", err);
+                document.getElementById('ambientToggle').checked = false;
+            }
+        }
+
+        function analyzeFrame() {
+            if (!ambientActive) return;
+            analyser.getByteFrequencyData(dataArray);
+            
+            let sum = 0;
+            let peakFreq = 0;
+            let maxVal = 0;
+            for(let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+                if (dataArray[i] > maxVal) {
+                    maxVal = dataArray[i];
+                    peakFreq = i;
+                }
+            }
+            const average = sum / dataArray.length;
+            
+            document.getElementById('energyFill').style.width = `${Math.min(average * 2, 100)}%`;
+            
+            vocalStats.samples.push({ energy: average, pitch: peakFreq });
+            if (vocalStats.samples.length > 200) vocalStats.samples.shift();
+
+            requestAnimationFrame(analyzeFrame);
+        }
+
+        setInterval(async () => {
+            if (!ambientActive || vocalStats.samples.length < 50) return;
+
+            const avgEnergy = vocalStats.samples.reduce((a, b) => a + b.energy, 0) / vocalStats.samples.length;
+            const pitches = vocalStats.samples.map(s => s.pitch);
+            const pitchVar = Math.max(...pitches) - Math.min(...pitches);
+            
+            let peaks = 0;
+            for(let i = 1; i < vocalStats.samples.length - 1; i++) {
+                if (vocalStats.samples[i].energy > avgEnergy * 1.5 && 
+                    vocalStats.samples[i].energy > vocalStats.samples[i-1].energy) peaks++;
+            }
+            const pace = peaks * 6;
+
+            const userId = document.getElementById('userId').value;
+            if (userId && avgEnergy > 2) {
+                try {
+                    const response = await fetch('/api/behavior/analyze', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            userId, 
+                            typingSpeed: 50, 
+                            pauseFrequency: 5, 
+                            appUsageTime: 1,
+                            vocalEnergy: avgEnergy,
+                            vocalPitch: pitchVar,
+                            vocalPace: pace
+                        })
+                    });
+                    const result = await response.json();
+                    
+                    // If the backend detected fatigue patterns, it will return a specific message
+                    if (result.success && (result.data.supportMessage.includes("drained") || result.data.supportMessage.includes("energy"))) {
+                        if (!document.getElementById('chatWidget').classList.contains('active')) toggleChat();
+                        addChatMessage(result.data.supportMessage, 'ai');
+                    }
+                } catch (e) {}
+            }
+            vocalStats.samples = [];
+        }, 10000);
+
+        // Quick Mood Scan Logic
+        document.getElementById('moodScanBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('moodScanBtn');
+            const resultDiv = document.getElementById('moodResult');
+            const moodText = document.getElementById('moodText');
+            
+            btn.disabled = true;
+            btn.textContent = "🎧 Listening carefully...";
+            resultDiv.style.display = 'block';
+            moodText.textContent = "Analyzing vocal cues...";
+
+            try {
+                if (!audioContext) await startAmbientAnalysis();
+
+                const samples = [];
+                const interval = setInterval(() => {
+                    analyser.getByteFrequencyData(dataArray);
+                    let sum = 0;
+                    for(let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+                    samples.push(sum / dataArray.length);
+                }, 100);
+
+                setTimeout(async () => {
+                    clearInterval(interval);
+                    const avgEnergy = samples.reduce((a, b) => a + b, 0) / samples.length;
+                    
+                    let mood = "Calm";
+                    let stateCode = "calm";
+                    
+                    if (avgEnergy > 35) { mood = "Stressed/Excited"; stateCode = "stressed"; }
+                    else if (avgEnergy > 20) { mood = "Energetic/Happy"; stateCode = "excited"; }
+                    else if (avgEnergy < 10) { mood = "Tired/Sad"; stateCode = "exhausted"; }
+
+                    moodText.textContent = mood;
+                    document.getElementById('detectedSentimentText').textContent = mood;
+                    document.getElementById('sentimentInput').value = mood;
+                    btn.textContent = "🎙️ Run Quick Mood Scan";
+                    btn.disabled = false;
+
+                    const response = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ vocalState: stateCode })
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        if (!document.getElementById('chatWidget').classList.contains('active')) toggleChat();
+                        addChatMessage(`[Mood Scan Result: ${mood}]`, 'ai');
+                        addChatMessage(result.data.reply, 'ai');
+                    }
+                }, 3000);
+            } catch (error) {
+                btn.textContent = "🎙️ Run Quick Mood Scan";
+                btn.disabled = false;
+            }
+        });
+
+        // Invisible Journaling Logic
+        document.getElementById('journalForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const content = document.getElementById('journalContent').value;
+            const resultDiv = document.getElementById('journalResult');
+            if (!content) return;
+
+            resultDiv.style.display = 'block';
+            resultDiv.innerHTML = "Processing your thoughts...";
+
+            const stressKeywords = ['tired', 'hard', 'struggle', 'sad', 'guilt', 'overwhelmed', 'late'];
+            const weightKeywords = ["it's okay", "don't worry", "i'll handle it", "no problem", "let me do it", "i will", "everything is fine"];
+            
+            let keywordCount = 0;
+            let weightCount = 0;
+            
+            stressKeywords.forEach(word => { if (content.toLowerCase().includes(word)) keywordCount++; });
+            weightKeywords.forEach(word => { if (content.toLowerCase().includes(word)) weightCount++; });
+
+            try {
+                const userId = document.getElementById('userId').value;
+                const response = await fetch('/api/behavior/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        userId, 
+                        typingSpeed: 50, 
+                        pauseFrequency: keywordCount * 2, 
+                        appUsageTime: 1 
+                    })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    let finalMsg = result.data.supportMessage;
+                    if (weightCount >= 2) {
+                        finalMsg = "I'm noticing you're carrying a lot of the emotional weight right now. You've been providing so much reassurance—remember, it's okay to let others hold space for you too.";
+                    }
+
+                    resultDiv.innerHTML = `
+                        <p style="color: #db2777; font-weight: bold;">📝 Reflection saved.</p>
+                        <div style="margin-top: 10px; padding: 10px; background: #fff5f7; border-left: 4px solid #db2777;">
+                            ${finalMsg}
+                        </div>
+                    `;
+                    document.getElementById('journalContent').value = '';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = "Saved successfully.";
+            }
+        });
+
+        async function getMotivation() {
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: "Give me a motivational boost" })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    if (!document.getElementById('chatWidget').classList.contains('active')) toggleChat();
+                    addChatMessage("✨ Your Daily Boost:", 'ai');
+                    addChatMessage(result.data.reply, 'ai');
+                }
+            } catch (error) {}
+        }
+
+        async function checkSilence() {
+            const userId = document.getElementById('userId').value;
+            if(!userId) return;
+            try {
+                const response = await fetch(`/api/behavior/silence/${userId}`);
+                const result = await response.json();
+                if (result.success && result.silent) {
+                    if (!document.getElementById('chatWidget').classList.contains('active')) toggleChat();
+                    addChatMessage(result.message, 'ai');
+                }
+            } catch (e) {}
+        }
+
+        // Initialize
+        checkConnection();
+        fetchTasks();
+        checkSilence();
+    </script>
+</body>
+</html>

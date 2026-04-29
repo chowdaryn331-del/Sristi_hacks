@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    container_name: carebuddy_backend
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - NODE_ENV=production
+      # ---------------------------------------------------------
+      # MongoDB Atlas Setup:
+      # To use MongoDB Atlas in production, comment out the line 
+      # below and uncomment/replace the Atlas connection string.
+      # ---------------------------------------------------------
+      # - MONGO_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/carebuddy?retryWrites=true&w=majority
+      - MONGO_URI=mongodb://mongodb:27017/carebuddy
+      - ML_API_URL=http://ml_service:5000/predict
+    depends_on:
+      - mongodb
+      - ml_service
+    restart: unless-stopped
+
+  ml_service:
+    build: ./ml_service
+    container_name: carebuddy_ml_service
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:latest
+    container_name: carebuddy_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
